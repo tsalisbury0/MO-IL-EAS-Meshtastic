@@ -18,26 +18,24 @@ The script sends on channel indexes 0 through 3 by default. The channel names (f
 
 ### 1. Python and packages
 
-Use Python 3 with a virtual environment. Install `requests` to fetch NWS data, `python-dateutil` to parse alert times, and `meshtastic` for the radio CLI.
+Make sure Python 3 and its `venv` module are already installed on your system. Then create a virtual environment. Install `requests` to fetch NWS data, `python-dateutil` to parse alert times, and `meshtastic` for the radio CLI.
 
 ```bash
-sudo apt update
-sudo apt install -y python3 python3-venv
-mkdir -p /home/tsalisbury0/meshtastic
-python3 -m venv /home/tsalisbury0/meshtastic/venv
-/home/tsalisbury0/meshtastic/venv/bin/pip install --upgrade pip
-/home/tsalisbury0/meshtastic/venv/bin/pip install requests python-dateutil meshtastic
+mkdir -p /home/<your-username>/meshtastic
+python3 -m venv /home/<your-username>/meshtastic/venv
+/home/<your-username>/meshtastic/venv/bin/pip install --upgrade pip
+/home/<your-username>/meshtastic/venv/bin/pip install requests python-dateutil meshtastic
 ```
 
-Change `/home/tsalisbury0` to your own home path if your username is different. The commands should use the same paths as the script.
+Replace `<your-username>` with your own Linux username, and adjust `MESHTASTIC_PATH` and `SENT_ALERTS_FILE` in the script to match.
 
 ### 2. Script and radio
 
 Copy the script to the path you will run it from. In this repo it is named `meshtastic.py`; on the Pi it can be named `eas_send.py`.
 
 ```bash
-mkdir -p /home/tsalisbury0/meshtastic
-cp meshtastic.py /home/tsalisbury0/meshtastic/eas_send.py
+mkdir -p /home/<your-username>/meshtastic
+cp meshtastic.py /home/<your-username>/meshtastic/eas_send.py
 ```
 
 Plug the Meshtastic radio into a USB port. The script calls the `meshtastic` CLI, which finds the radio over USB. Make sure the CLI can connect to the radio, and that the radio has the channels you plan to use.
@@ -45,8 +43,8 @@ Plug the Meshtastic radio into a USB port. The script calls the `meshtastic` CLI
 The script has two hard-coded paths near the top. Edit both if your username or paths are different:
 
 ```python
-SENT_ALERTS_FILE = "/home/tsalisbury0/meshtastic/sent_alerts.pkl"
-MESHTASTIC_PATH = "/home/tsalisbury0/meshtastic/venv/bin/meshtastic"
+SENT_ALERTS_FILE = "/home/<your-username>/meshtastic/sent_alerts.pkl"
+MESHTASTIC_PATH = "/home/<your-username>/meshtastic/venv/bin/meshtastic"
 ```
 
 - `MESHTASTIC_PATH` must point to the `meshtastic` CLI inside your virtual environment.
@@ -210,9 +208,9 @@ To start fresh, stop the service, back up the file, and replace it with an empty
 
 ```bash
 sudo systemctl stop meshtastic-listener.service
-cp -a /home/tsalisbury0/meshtastic/sent_alerts.pkl /home/tsalisbury0/meshtastic/sent_alerts.pkl.bak-$(date +%Y%m%d-%H%M%S)
-/home/tsalisbury0/meshtastic/venv/bin/python3 -c 'import pickle; pickle.dump({}, open("/home/tsalisbury0/meshtastic/sent_alerts.pkl", "wb"))'
-sudo chown tsalisbury0:tsalisbury0 /home/tsalisbury0/meshtastic/sent_alerts.pkl
+cp -a /home/<your-username>/meshtastic/sent_alerts.pkl /home/<your-username>/meshtastic/sent_alerts.pkl.bak-$(date +%Y%m%d-%H%M%S)
+/home/<your-username>/meshtastic/venv/bin/python3 -c 'import pickle; pickle.dump({}, open("/home/<your-username>/meshtastic/sent_alerts.pkl", "wb"))'
+sudo chown <your-username>:<your-username> /home/<your-username>/meshtastic/sent_alerts.pkl
 sudo systemctl start meshtastic-listener.service
 ```
 
@@ -232,10 +230,10 @@ After=network-online.target
 
 [Service]
 Type=simple
-User=tsalisbury0
-Group=tsalisbury0
-WorkingDirectory=/home/tsalisbury0/meshtastic
-ExecStart=/home/tsalisbury0/meshtastic/venv/bin/python3 /home/tsalisbury0/meshtastic/eas_send.py
+User=<your-username>
+Group=<your-username>
+WorkingDirectory=/home/<your-username>/meshtastic
+ExecStart=/home/<your-username>/meshtastic/venv/bin/python3 /home/<your-username>/meshtastic/eas_send.py
 Environment=LC_ALL=C.utf8
 Environment=PYTHONIOENCODING=utf-8
 Restart=always
@@ -268,8 +266,8 @@ Check complete - sleeping for 60 seconds.
 Run the script from its folder with the same Python that has `requests` and `python-dateutil`:
 
 ```bash
-cd /home/tsalisbury0/meshtastic
-LC_ALL=C.utf8 PYTHONIOENCODING=utf-8 /home/tsalisbury0/meshtastic/venv/bin/python3 /home/tsalisbury0/meshtastic/eas_send.py --dry-run
+cd /home/<your-username>/meshtastic
+LC_ALL=C.utf8 PYTHONIOENCODING=utf-8 /home/<your-username>/meshtastic/venv/bin/python3 /home/<your-username>/meshtastic/eas_send.py --dry-run
 ```
 
 With `--dry-run`, the script does not call the Meshtastic CLI and sends no radio messages. It logs each message to the normal log instead:
