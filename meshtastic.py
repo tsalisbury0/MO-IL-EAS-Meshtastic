@@ -166,6 +166,7 @@ def fetch_cap_alerts():
                         "ends": alert.get("ends"),
                         "status": alert.get("status", ""),
                         "message_type": alert.get("messageType", ""),
+                        "references": alert.get("references", []),
                         "same_codes": set(alert.get("geocode", {}).get("SAME", [])),
                         "fetched": time.time()
                     })
@@ -196,12 +197,32 @@ def get_alert_end(alert):
     return max(end_times) if end_times else None
 
 
+def get_alert_refs(alert):
+    refs = set()
+    for ref in alert.get("references") or []:
+        if isinstance(ref, dict):
+            ref = ref.get("identifier") or ref.get("@id") or ""
+        if isinstance(ref, str) and ref:
+            refs.add(ref)
+            if "/alerts/" in ref:
+                refs.add(ref.split("/alerts/", 1)[1])
+    return refs
+
+
 def filter_alerts_for_channel(alerts, channel_index):
     messages = []
     allowed_same_codes = CHANNEL_SAME_CODES[channel_index]
     allowed_events = CHANNEL_EVENT_TYPES[channel_index]
     prefix = CHANNEL_PREFIXES.get(channel_index, "Alert:")
     now = datetime.now(timezone.utc)
+    current_active = []
+    for a in alerts:
+        if a.get("status") != "Actual" or a.get("message_type") == "Cancel":
+            continue
+        a_end = get_alert_end(a)
+        if a_end is not None and a_end <= now:
+            continue
+        current_active.append(a)
 
     # Expiry follow-up for previously sent event+county alerts on this channel
     for key, info in list(active_alerts.items()):
@@ -228,9 +249,28 @@ def filter_alerts_for_channel(alerts, channel_index):
         matching_codes = alert["same_codes"] & allowed_same_codes
 
         if alert.get("message_type") == "Cancel":
+            refs = get_alert_refs(alert)
             for code in matching_codes:
                 key = (channel_index, alert["title"], code)
-                if key in active_alerts and code in SAME_CODE_MAP:
+                rec = active_alerts.get(key)
+                if rec is None or code not in SAME_CODE_MAP:
+                    continue
+                sent_id = rec.get("alert_id")
+                newer_active = any(
+                    a.get("id") not in (sent_id, alert["id"])
+                    and a.get("title") == alert["title"]
+                    and code in a["same_codes"]
+                    for a in current_active
+                )
+                if newer_active:
+                    continue
+                if sent_id and alert["id"] == sent_id:
+                    matched = True
+                elif refs:
+                    matched = sent_id in refs
+                else:
+                    matched = True
+                if matched:
                     county, state = SAME_CODE_MAP[code]
                     message = f"{prefix}{chr(10)}✅ {alert['title']} for {county} CANCELED"
                     messages.append(message[:200])
@@ -266,6 +306,7 @@ def filter_alerts_for_channel(alerts, channel_index):
                         "event": alert["title"],
                         "county": county,
                         "end": end_dt.isoformat(),
+                        "alert_id": alert["id"],
                     }
                 alert_processed = True
 
