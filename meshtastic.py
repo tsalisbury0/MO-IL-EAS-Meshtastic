@@ -209,6 +209,13 @@ def get_alert_refs(alert):
     return refs
 
 
+def get_record_alert_ids(rec):
+    ids = set(rec.get("alert_ids") or [])
+    if rec.get("alert_id"):
+        ids.add(rec["alert_id"])
+    return ids
+
+
 def filter_alerts_for_channel(alerts, channel_index):
     messages = []
     allowed_same_codes = CHANNEL_SAME_CODES[channel_index]
@@ -255,19 +262,19 @@ def filter_alerts_for_channel(alerts, channel_index):
                 rec = active_alerts.get(key)
                 if rec is None or code not in SAME_CODE_MAP:
                     continue
-                sent_id = rec.get("alert_id")
+                sent_ids = get_record_alert_ids(rec)
                 newer_active = any(
-                    a.get("id") not in (sent_id, alert["id"])
+                    a.get("id") not in (sent_ids | {alert["id"]})
                     and a.get("title") == alert["title"]
                     and code in a["same_codes"]
                     for a in current_active
                 )
                 if newer_active:
                     continue
-                if sent_id and alert["id"] == sent_id:
+                if alert["id"] in sent_ids:
                     matched = True
                 elif refs:
-                    matched = sent_id in refs
+                    matched = bool(sent_ids & refs)
                 else:
                     matched = True
                 if matched:
@@ -299,14 +306,22 @@ def filter_alerts_for_channel(alerts, channel_index):
         for code in matching_codes:
             if code in SAME_CODE_MAP:
                 county, state = SAME_CODE_MAP[code]
-                message = f"{prefix}{chr(10)}⚠️ {alert['title']} for {county} until {expires_str}"
+                key = (channel_index, alert["title"], code)
+                rec = active_alerts.get(key)
+                if alert.get("message_type") == "Update" and rec is not None:
+                    message = f"{prefix}{chr(10)}⚠️ {alert['title']} for {county} remains in effect until {expires_str}"
+                else:
+                    message = f"{prefix}{chr(10)}⚠️ {alert['title']} for {county} until {expires_str}"
                 messages.append(message[:200])
                 if end_dt is not None:
-                    active_alerts[(channel_index, alert["title"], code)] = {
+                    alert_ids = get_record_alert_ids(rec) if rec is not None else set()
+                    alert_ids.add(alert["id"])
+                    active_alerts[key] = {
                         "event": alert["title"],
                         "county": county,
                         "end": end_dt.isoformat(),
                         "alert_id": alert["id"],
+                        "alert_ids": sorted(alert_ids),
                     }
                 alert_processed = True
 
