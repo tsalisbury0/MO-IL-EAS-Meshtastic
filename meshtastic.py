@@ -314,8 +314,8 @@ def filter_alerts_for_channel(alerts, channel_index):
             sent_entry["channels"].add(channel_index)
             sent_entry["timestamp"] = time.time()
 
-    # Send order per cycle: CANCELED first, then normal warnings, then expired last
-    messages.sort(key=lambda m: 0 if m.endswith(" CANCELED") else 2 if m.endswith(" has expired") else 1)
+    # Send order per cycle: CANCELED first, then expired, then normal warnings
+    messages.sort(key=lambda m: 0 if m.endswith(" CANCELED") else 1 if m.endswith(" has expired") else 2)
     return messages
 
 def send_meshtastic_message(messages, channel_index):
